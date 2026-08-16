@@ -14,7 +14,160 @@ export type Database = {
   }
   public: {
     Tables: {
-      [_ in never]: never
+      expenses: {
+        Row: {
+          amount_minor: number
+          category: string
+          created_at: string
+          currency: string
+          id: string
+          merchant: string | null
+          month_key: string
+          needs_review: boolean
+          note: string | null
+          raw_text: string | null
+          source: string
+          spent_on: string
+          suggested_categories: string[]
+          tracker_id: string
+          updated_at: string
+          user_id: string
+          was_edited: boolean
+        }
+        Insert: {
+          amount_minor: number
+          category: string
+          created_at?: string
+          currency: string
+          id?: string
+          merchant?: string | null
+          month_key: string
+          needs_review?: boolean
+          note?: string | null
+          raw_text?: string | null
+          source?: string
+          spent_on?: string
+          suggested_categories?: string[]
+          tracker_id: string
+          updated_at?: string
+          user_id: string
+          was_edited?: boolean
+        }
+        Update: {
+          amount_minor?: number
+          category?: string
+          created_at?: string
+          currency?: string
+          id?: string
+          merchant?: string | null
+          month_key?: string
+          needs_review?: boolean
+          note?: string | null
+          raw_text?: string | null
+          source?: string
+          spent_on?: string
+          suggested_categories?: string[]
+          tracker_id?: string
+          updated_at?: string
+          user_id?: string
+          was_edited?: boolean
+        }
+        Relationships: [
+          {
+            foreignKeyName: "expenses_tracker_id_fkey"
+            columns: ["tracker_id"]
+            isOneToOne: false
+            referencedRelation: "trackers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      month_events: {
+        Row: {
+          created_at: string
+          event_type: string
+          id: string
+          month_key: string
+          tracker_id: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          event_type: string
+          id?: string
+          month_key: string
+          tracker_id: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          event_type?: string
+          id?: string
+          month_key?: string
+          tracker_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "month_events_tracker_id_fkey"
+            columns: ["tracker_id"]
+            isOneToOne: false
+            referencedRelation: "trackers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      profiles: {
+        Row: {
+          created_at: string
+          display_name: string | null
+          id: string
+        }
+        Insert: {
+          created_at?: string
+          display_name?: string | null
+          id: string
+        }
+        Update: {
+          created_at?: string
+          display_name?: string | null
+          id?: string
+        }
+        Relationships: []
+      }
+      trackers: {
+        Row: {
+          created_at: string
+          currency: string
+          id: string
+          is_default: boolean
+          monthly_budget_minor: number | null
+          name: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          currency: string
+          id?: string
+          is_default?: boolean
+          monthly_budget_minor?: number | null
+          name?: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          currency?: string
+          id?: string
+          is_default?: boolean
+          monthly_budget_minor?: number | null
+          name?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
