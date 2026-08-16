@@ -98,9 +98,14 @@ export async function updateExpense(
   expense: Expense,
   patch: Partial<Pick<Expense, "amount_minor" | "category" | "merchant" | "note" | "spent_on">>,
 ) {
-  const next: Record<string, unknown> = { ...patch, was_edited: true, needs_review: false };
-  if (patch.spent_on) next["month_key"] = monthKey(patch.spent_on);
+  const next = {
+    ...patch,
+    was_edited: true,
+    needs_review: false,
+    ...(patch.spent_on ? { month_key: monthKey(patch.spent_on) } : {}),
+  };
   const { error } = await supabase.from("expenses").update(next).eq("id", expense.id);
+
   if (error) throw error;
   await logMonthEvent(expense, "edited");
 }
