@@ -1,24 +1,47 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { AppShell } from "@/components/AppShell";
+import { ExpenseEntry } from "@/components/ExpenseEntry";
+import { ExpenseLog } from "@/components/ExpenseLog";
+import { useTracker } from "@/hooks/useTracker";
 
-// No head() here: the home route inherits title/description/og/twitter from
-// __root.tsx, and ships no og:image so serve-time hosting can inject the
-// project's social preview (explicit og:image or latest screenshot).
 export const Route = createFileRoute("/")({
-  component: Index,
+  head: () => ({
+    meta: [
+      { title: "Ledgerly — Log expenses in plain language" },
+      {
+        name: "description",
+        content:
+          "Type an expense the way you'd say it and let AI categorize it. Search, filter and export your log.",
+      },
+      { property: "og:title", content: "Ledgerly — Log expenses in plain language" },
+      {
+        property: "og:description",
+        content: "Plain-language expense logging with AI categorization and monthly insights.",
+      },
+    ],
+  }),
+  component: LogPage,
 });
 
-// IMPORTANT: Replace this placeholder. See ./README.md for routing conventions.
-function Index() {
+function LogPage() {
   return (
-    <div
-      className="flex min-h-screen items-center justify-center"
-      style={{ backgroundColor: "#fcfbf8" }}
-    >
-      <img
-        data-lovable-blank-page-placeholder="REMOVE_THIS"
-        src="https://cdn.gpteng.co/blank-app-v1.svg"
-        alt="Your app will live here!"
-      />
-    </div>
+    <AppShell>
+      <LogContent />
+    </AppShell>
+  );
+}
+
+function LogContent() {
+  const { data: tracker } = useTracker();
+  if (!tracker) return null;
+  return (
+    <>
+      <h1 className="mb-5 text-2xl font-semibold">
+        {tracker.name}
+        <span className="ml-2 text-sm font-normal text-muted-foreground">{tracker.currency}</span>
+      </h1>
+      <ExpenseEntry tracker={tracker} />
+      <ExpenseLog tracker={tracker} />
+    </>
   );
 }
