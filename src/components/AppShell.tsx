@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { AuthScreen } from "./AuthScreen";
 import { CurrencySetup } from "./CurrencySetup";
 import { cn } from "@/lib/utils";
+import { AUTH_ENABLED } from "@/lib/demo";
 
 const NAV = [
   { to: "/", label: "Log" },
@@ -29,7 +30,15 @@ export function AppShell({ children }: { children: ReactNode }) {
     );
   }
 
-  if (!user) return <AuthScreen />;
+  if (!user && AUTH_ENABLED) return <AuthScreen />;
+
+  if (!user) {
+    return (
+      <main className="flex min-h-screen items-center justify-center text-muted-foreground">
+        Starting demo…
+      </main>
+    );
+  }
 
   if (trackerQuery.isLoading) {
     return (
@@ -65,14 +74,16 @@ export function AppShell({ children }: { children: ReactNode }) {
               </Link>
             ))}
           </nav>
-          <Button
-            variant="ghost"
-            size="icon"
-            aria-label="Sign out"
-            onClick={() => supabase.auth.signOut()}
-          >
-            <LogOut className="size-4" />
-          </Button>
+          {AUTH_ENABLED && (
+            <Button
+              variant="ghost"
+              size="icon"
+              aria-label="Sign out"
+              onClick={() => supabase.auth.signOut()}
+            >
+              <LogOut className="size-4" />
+            </Button>
+          )}
         </div>
       </header>
       <main className="mx-auto max-w-5xl px-4 py-8 sm:px-6">{children}</main>
