@@ -74,14 +74,16 @@ export function AppShell({ children }: { children: ReactNode }) {
               </Link>
             ))}
           </nav>
-          <Button
-            variant="ghost"
-            size="icon"
-            aria-label="Sign out"
-            onClick={() => supabase.auth.signOut()}
-          >
-            <LogOut className="size-4" />
-          </Button>
+          {AUTH_ENABLED && (
+            <Button
+              variant="ghost"
+              size="icon"
+              aria-label="Sign out"
+              onClick={() => supabase.auth.signOut()}
+            >
+              <LogOut className="size-4" />
+            </Button>
+          )}
         </div>
       </header>
       <main className="mx-auto max-w-5xl px-4 py-8 sm:px-6">{children}</main>
