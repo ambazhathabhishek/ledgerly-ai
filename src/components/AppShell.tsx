@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { AuthScreen } from "./AuthScreen";
 import { CurrencySetup } from "./CurrencySetup";
 import { cn } from "@/lib/utils";
+import { AUTH_ENABLED } from "@/lib/demo";
 
 const NAV = [
   { to: "/", label: "Log" },
@@ -29,7 +30,15 @@ export function AppShell({ children }: { children: ReactNode }) {
     );
   }
 
-  if (!user) return <AuthScreen />;
+  if (!user && AUTH_ENABLED) return <AuthScreen />;
+
+  if (!user) {
+    return (
+      <main className="flex min-h-screen items-center justify-center text-muted-foreground">
+        Starting demo…
+      </main>
+    );
+  }
 
   if (trackerQuery.isLoading) {
     return (
