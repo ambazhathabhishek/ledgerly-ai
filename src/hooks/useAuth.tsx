@@ -10,13 +10,24 @@ const AuthContext = createContext<AuthValue>({ user: null, session: null, loadin
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
   const [loading, setLoading] = useState(true);
+  const demoSignInStarted = useRef(false);
 
   useEffect(() => {
     const { data } = supabase.auth.onAuthStateChange((_event, nextSession) => {
       setSession(nextSession);
-      setLoading(false);
+      if (nextSession || AUTH_ENABLED) setLoading(false);
     });
-    supabase.auth.getSession().then(({ data: { session: current } }) => {
+    supabase.auth.getSession().then(async ({ data: { session: current } }) => {
+      if (!current && !AUTH_ENABLED) {
+        // Demo mode: silently create an anonymous session instead of prompting login.
+        if (!demoSignInStarted.current) {
+          demoSignInStarted.current = true;
+          const { data: anon } = await supabase.auth.signInAnonymously();
+          setSession(anon.session ?? null);
+        }
+        setLoading(false);
+        return;
+      }
       setSession(current);
       setLoading(false);
     });
