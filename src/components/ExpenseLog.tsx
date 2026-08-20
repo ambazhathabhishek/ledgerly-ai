@@ -2,7 +2,9 @@ import { useMemo, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Download, Pencil, Trash2 } from "lucide-react";
-import { CATEGORIES } from "@/lib/ai-prompts";
+import { useAllCategories, useCategoryMutations } from "@/hooks/useCategories";
+import { ruleKeyFor } from "@/lib/categories";
+import { CategoryPicker } from "./CategoryPicker";
 import {
   confirmCategory,
   deleteExpense,
@@ -33,6 +35,8 @@ import {
 export function ExpenseLog({ tracker }: { tracker: Tracker }) {
   const queryClient = useQueryClient();
   const { data: expenses = [], isLoading } = useExpenses(tracker.id);
+  const { categories } = useAllCategories(tracker.id);
+  const { rememberRule } = useCategoryMutations(tracker.id);
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState("all");
   const [from, setFrom] = useState("");
@@ -97,7 +101,7 @@ export function ExpenseLog({ tracker }: { tracker: Tracker }) {
           </SelectTrigger>
           <SelectContent>
             <SelectItem value="all">All categories</SelectItem>
-            {CATEGORIES.map((c) => (
+            {categories.map((c) => (
               <SelectItem key={c} value={c}>
                 {c}
               </SelectItem>
@@ -139,6 +143,11 @@ export function ExpenseLog({ tracker }: { tracker: Tracker }) {
                       className="rounded-full border border-warning/40 px-2.5 py-1 text-xs font-medium text-warning transition-colors hover:bg-warning hover:text-warning-foreground"
                       onClick={async () => {
                         await confirmCategory(expense.id, suggestion);
+                        const keyword = ruleKeyFor({
+                          merchant: expense.merchant,
+                          text: expense.raw_text ?? expense.note ?? "",
+                        });
+                        if (keyword) await rememberRule(keyword, suggestion);
                         await refresh();
                       }}
                     >
@@ -173,6 +182,7 @@ export function ExpenseLog({ tracker }: { tracker: Tracker }) {
       </div>
 
       <EditDialog
+        tracker={tracker}
         expense={editing}
         onClose={() => setEditing(null)}
         onSaved={async () => {
@@ -185,10 +195,12 @@ export function ExpenseLog({ tracker }: { tracker: Tracker }) {
 }
 
 function EditDialog({
+  tracker,
   expense,
   onClose,
   onSaved,
 }: {
+  tracker: Tracker;
   expense: Expense | null;
   onClose: () => void;
   onSaved: () => void;
@@ -243,18 +255,7 @@ function EditDialog({
           </div>
           <div className="grid gap-2">
             <Label>Category</Label>
-            <Select value={category} onValueChange={setCategory}>
-              <SelectTrigger>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {CATEGORIES.map((c) => (
-                  <SelectItem key={c} value={c}>
-                    {c}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            <CategoryPicker trackerId={tracker.id} value={category} onChange={setCategory} />
           </div>
           <div className="grid gap-2">
             <Label htmlFor="edit-merchant">Merchant</Label>
