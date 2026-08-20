@@ -27,7 +27,8 @@ Rules:
 - Parse exactly ONE expense from the input. Never split a line into multiple expenses.
 - amount: the numeric value only, as a number, in the tracker currency given by the user. Never convert currencies. If no amount is present, return 0 and set needs_review true.
 - currency: echo back the tracker currency you were given, unchanged.
-- category: your single best guess from the allowed list.
+- category: your single best guess from the allowed list. NEVER refuse: if unsure, pick the most likely category (or "Other") and set needs_review true.
+- Groceries vs Food & Dining: supermarkets, grocery delivery (BigBasket, DMart, Blinkit, Zepto, Instamart), vegetables, milk and household food shopping are "Groceries". Restaurants, cafes, food delivery of prepared meals (Zomato, Swiggy restaurant orders), bars and takeaway are "Food & Dining".
 - merchant: the business/person name if clearly present (e.g. "Zomato", "Uber", "Starbucks"), else null. Title-case it.
 - note: a short human-readable description of the expense (max 60 chars), else null.
 - needs_review: true when the amount is missing/ambiguous, or when you are not confident about the category.

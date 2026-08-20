@@ -137,6 +137,23 @@ export function InsightsPanel({ tracker }: { tracker: Tracker }) {
       }),
   });
 
+  const topMerchants = useMemo(() => {
+    const map = new Map<string, { merchant: string; total_minor: number; transaction_count: number }>();
+    for (const category of summary.category_breakdown) {
+      for (const m of category.merchants) {
+        if (m.merchant === "Unspecified") continue;
+        const existing = map.get(m.merchant);
+        if (existing) {
+          existing.total_minor += m.total_minor;
+          existing.transaction_count += m.transaction_count;
+        } else {
+          map.set(m.merchant, { ...m });
+        }
+      }
+    }
+    return [...map.values()].sort((a, b) => b.total_minor - a.total_minor).slice(0, 5);
+  }, [summary]);
+
   const chartData = summary.category_breakdown.map((c) => ({
     name: c.category,
     value: c.total_minor / 100,
@@ -263,6 +280,23 @@ export function InsightsPanel({ tracker }: { tracker: Tracker }) {
                   <span className="numeric text-muted-foreground">
                     {formatMoney(c.total_minor, tracker.currency)} · {c.percent_of_total}% ·{" "}
                     {c.transaction_count} txns
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          <div className="panel p-5">
+            <h2 className="text-lg font-semibold">Top merchants</h2>
+            <ul className="mt-3 space-y-1 text-sm">
+              {topMerchants.length === 0 && (
+                <li className="text-muted-foreground">No merchants recorded this month.</li>
+              )}
+              {topMerchants.map((m) => (
+                <li key={m.merchant} className="flex justify-between gap-3">
+                  <span>{m.merchant}</span>
+                  <span className="numeric text-muted-foreground">
+                    {formatMoney(m.total_minor, tracker.currency)} · {m.transaction_count} txns
                   </span>
                 </li>
               ))}

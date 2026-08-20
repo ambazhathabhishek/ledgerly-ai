@@ -144,3 +144,56 @@ export async function fetchMonthEvents(trackerId: string, key: string) {
   if (error) throw error;
   return (data ?? []) as { event_type: string }[];
 }
+
+/* ---------- Categorization preferences ---------- */
+
+export type CategoryRuleRow = {
+  id: string;
+  tracker_id: string;
+  keyword: string;
+  category: string;
+};
+
+export async function fetchCategoryRules(trackerId: string): Promise<CategoryRuleRow[]> {
+  const { data, error } = await supabase
+    .from("category_rules")
+    .select("id, tracker_id, keyword, category")
+    .eq("tracker_id", trackerId);
+  if (error) throw error;
+  return (data ?? []) as CategoryRuleRow[];
+}
+
+export async function saveCategoryRule(params: {
+  trackerId: string;
+  userId: string;
+  keyword: string;
+  category: string;
+}) {
+  const { error } = await supabase.from("category_rules").upsert(
+    {
+      tracker_id: params.trackerId,
+      user_id: params.userId,
+      keyword: params.keyword,
+      category: params.category,
+    },
+    { onConflict: "tracker_id,keyword" },
+  );
+  if (error) throw error;
+}
+
+export async function fetchCustomCategories(trackerId: string): Promise<string[]> {
+  const { data, error } = await supabase
+    .from("custom_categories")
+    .select("name")
+    .eq("tracker_id", trackerId)
+    .order("name");
+  if (error) throw error;
+  return (data ?? []).map((row) => (row as { name: string }).name);
+}
+
+export async function addCustomCategory(trackerId: string, userId: string, name: string) {
+  const { error } = await supabase
+    .from("custom_categories")
+    .upsert({ tracker_id: trackerId, user_id: userId, name }, { onConflict: "tracker_id,name" });
+  if (error) throw error;
+}
