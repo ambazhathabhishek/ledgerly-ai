@@ -211,6 +211,7 @@ function EditDialog({
   const [note, setNote] = useState("");
   const [spentOn, setSpentOn] = useState("");
   const [loadedId, setLoadedId] = useState<string | null>(null);
+  const { rememberRule } = useCategoryMutations(tracker.id);
 
   if (expense && loadedId !== expense.id) {
     setLoadedId(expense.id);
@@ -231,6 +232,13 @@ function EditDialog({
         note: note.trim() || null,
         spent_on: spentOn,
       });
+      if (category !== expense.category) {
+        const keyword = ruleKeyFor({
+          merchant: merchant.trim() || expense.merchant,
+          text: expense.raw_text ?? note ?? "",
+        });
+        if (keyword) await rememberRule(keyword, category);
+      }
       toast.success("Expense updated");
       onSaved();
     } catch (error) {
