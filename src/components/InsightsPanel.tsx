@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { Cell, Legend, Pie, PieChart, ResponsiveContainer, Tooltip } from "recharts";
+import { Cell, Legend, Pie, PieChart, ResponsiveContainer, Sector, Tooltip } from "recharts";
 import { TrendingDown, TrendingUp } from "lucide-react";
 import { generateMonthlyInsights } from "@/lib/ai.functions";
 import { fetchMonthEvents, type Tracker } from "@/lib/db";
@@ -13,6 +13,7 @@ import {
 } from "@/lib/insights";
 import { formatMoney, monthKey, monthLabel, previousMonthKey, sumMinor } from "@/lib/money";
 import { Button } from "@/components/ui/button";
+import { AnimatedCount, AnimatedMoney, AnimatedPercent } from "@/components/AnimatedNumber";
 import {
   Select,
   SelectContent,
@@ -35,6 +36,7 @@ const CHART_COLORS = [
 export function InsightsPanel({ tracker }: { tracker: Tracker }) {
   const { data: expenses = [], isLoading } = useExpenses(tracker.id);
   const [selected, setSelected] = useState(monthKey(new Date()));
+  const [activeSlice, setActiveSlice] = useState<number | null>(null);
   const askAi = useServerFn(generateMonthlyInsights);
 
   const months = useMemo(() => {
@@ -186,19 +188,19 @@ export function InsightsPanel({ tracker }: { tracker: Tracker }) {
         </div>
       ) : (
         <>
-          <div className="grid gap-4 sm:grid-cols-3">
-            <div className="panel p-5">
+          <div key={selected} className="grid gap-4 sm:grid-cols-3">
+            <div className="panel lift rise-in p-5">
               <p className="text-xs uppercase tracking-wide text-muted-foreground">Total spent</p>
               <p className="numeric mt-2 text-3xl">
-                {formatMoney(summary.total_spent_minor, tracker.currency)}
+                <AnimatedMoney minor={summary.total_spent_minor} currency={tracker.currency} />
               </p>
               <p className="mt-1 text-xs text-muted-foreground">
-                {summary.transaction_count} transactions
+                <AnimatedCount value={summary.transaction_count} /> transactions
               </p>
             </div>
 
             {summary.savings && (
-              <div className="panel p-5">
+              <div className="panel lift rise-in p-5" style={{ animationDelay: "80ms" }}>
                 <p className="text-xs uppercase tracking-wide text-muted-foreground">
                   Savings vs budget
                 </p>
@@ -207,7 +209,10 @@ export function InsightsPanel({ tracker }: { tracker: Tracker }) {
                     summary.savings.savings_minor < 0 ? "text-destructive" : "text-success"
                   }`}
                 >
-                  {formatMoney(summary.savings.savings_minor, tracker.currency)}
+                  <AnimatedMoney
+                    minor={summary.savings.savings_minor}
+                    currency={tracker.currency}
+                  />
                 </p>
                 <p className="mt-1 text-xs text-muted-foreground">
                   {summary.savings.savings_percent}% of{" "}
@@ -217,7 +222,7 @@ export function InsightsPanel({ tracker }: { tracker: Tracker }) {
             )}
 
             {mom.available && (
-              <div className="panel p-5">
+              <div className="panel lift rise-in p-5" style={{ animationDelay: "160ms" }}>
                 <p className="text-xs uppercase tracking-wide text-muted-foreground">
                   vs previous month
                 </p>
@@ -231,7 +236,7 @@ export function InsightsPanel({ tracker }: { tracker: Tracker }) {
                   ) : (
                     <TrendingDown className="size-6" />
                   )}
-                  {mom.percent_change_total}%
+                  <AnimatedPercent value={mom.percent_change_total ?? 0} />
                 </p>
                 <p className="mt-1 text-xs text-muted-foreground">
                   was {formatMoney(mom.previous_total_minor ?? 0, tracker.currency)}
@@ -240,7 +245,7 @@ export function InsightsPanel({ tracker }: { tracker: Tracker }) {
             )}
           </div>
 
-          <div className="panel p-5">
+          <div className="panel lift rise-in p-5" style={{ animationDelay: "200ms" }}>
             <h2 className="text-lg font-semibold">Where it went</h2>
             <div className="mt-4 h-80">
               <ResponsiveContainer width="100%" height="100%">
@@ -252,6 +257,13 @@ export function InsightsPanel({ tracker }: { tracker: Tracker }) {
                     innerRadius="45%"
                     outerRadius="75%"
                     paddingAngle={2}
+                    animationDuration={700}
+                    activeIndex={activeSlice ?? undefined}
+                    activeShape={(props: any) => (
+                      <Sector {...props} outerRadius={(props.outerRadius as number) + 8} />
+                    )}
+                    onMouseEnter={(_: unknown, index: number) => setActiveSlice(index)}
+                    onMouseLeave={() => setActiveSlice(null)}
                   >
                     {chartData.map((entry, index) => (
                       <Cell key={entry.name} fill={CHART_COLORS[index % CHART_COLORS.length]} />
@@ -275,7 +287,10 @@ export function InsightsPanel({ tracker }: { tracker: Tracker }) {
             </div>
             <ul className="mt-4 space-y-1 text-sm">
               {summary.category_breakdown.map((c) => (
-                <li key={c.category} className="flex justify-between gap-3">
+                <li
+                  key={c.category}
+                  className="flex justify-between gap-3 rounded-lg px-2 py-1 transition-colors hover:bg-secondary/60"
+                >
                   <span>{c.category}</span>
                   <span className="numeric text-muted-foreground">
                     {formatMoney(c.total_minor, tracker.currency)} · {c.percent_of_total}% ·{" "}
@@ -286,14 +301,17 @@ export function InsightsPanel({ tracker }: { tracker: Tracker }) {
             </ul>
           </div>
 
-          <div className="panel p-5">
+          <div className="panel lift rise-in p-5" style={{ animationDelay: "260ms" }}>
             <h2 className="text-lg font-semibold">Top merchants</h2>
             <ul className="mt-3 space-y-1 text-sm">
               {topMerchants.length === 0 && (
                 <li className="text-muted-foreground">No merchants recorded this month.</li>
               )}
               {topMerchants.map((m) => (
-                <li key={m.merchant} className="flex justify-between gap-3">
+                <li
+                  key={m.merchant}
+                  className="flex justify-between gap-3 rounded-lg px-2 py-1 transition-colors hover:bg-secondary/60"
+                >
                   <span>{m.merchant}</span>
                   <span className="numeric text-muted-foreground">
                     {formatMoney(m.total_minor, tracker.currency)} · {m.transaction_count} txns
@@ -303,7 +321,7 @@ export function InsightsPanel({ tracker }: { tracker: Tracker }) {
             </ul>
           </div>
 
-          <div className="panel p-5">
+          <div className="panel lift rise-in p-5" style={{ animationDelay: "320ms" }}>
             <div className="flex flex-wrap items-center gap-3">
               <h2 className="text-lg font-semibold">What this means</h2>
               <Button
@@ -344,7 +362,7 @@ export function InsightsPanel({ tracker }: { tracker: Tracker }) {
                           evidence: `${formatMoney(c.total_minor, tracker.currency)} across ${c.transaction_count} transactions.`,
                         }))
                     ).map((area) => (
-                      <li key={area.category} className="rounded-xl bg-secondary/50 p-3">
+                      <li key={area.category} className="lift pop-in rounded-xl bg-secondary/50 p-3">
                         <p className="font-medium">{area.category}</p>
                         <p className="mt-1 text-sm text-muted-foreground">{area.evidence}</p>
                       </li>
