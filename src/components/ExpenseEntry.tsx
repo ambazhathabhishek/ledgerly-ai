@@ -126,7 +126,7 @@ export function ExpenseEntry({ tracker }: { tracker: Tracker }) {
   }
 
   return (
-    <section className="panel p-5">
+    <section className="panel lift p-5">
       <form onSubmit={submit}>
         <Label htmlFor="expense-input" className="text-sm font-medium text-muted-foreground">
           Log an expense
@@ -159,7 +159,7 @@ export function ExpenseEntry({ tracker }: { tracker: Tracker }) {
       </form>
 
       {draft && (
-        <div className="mt-5 rounded-2xl border border-border bg-secondary/40 p-4">
+        <div className="pop-in mt-5 rounded-2xl border border-border bg-secondary/40 p-4 shadow-glow">
           <p className="text-sm">
             <span className="font-medium">
               {draft.merchant ?? draft.note ?? draft.raw_text}

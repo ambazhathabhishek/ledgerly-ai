@@ -1,5 +1,6 @@
 import { useCountUp } from "@/hooks/useCountUp";
 import { formatMoney } from "@/lib/money";
+import type { CurrencyCode } from "@/lib/money";
 
 /** Animated money display. Value is still the exact deterministic amount once settled. */
 export function AnimatedMoney({
@@ -8,7 +9,7 @@ export function AnimatedMoney({
   className,
 }: {
   minor: number;
-  currency: string;
+  currency: CurrencyCode;
   className?: string;
 }) {
   const animated = useCountUp(minor);

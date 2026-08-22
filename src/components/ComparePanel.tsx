@@ -21,6 +21,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { AnimatedCount, AnimatedMoney, AnimatedPercent } from "@/components/AnimatedNumber";
 
 function change(current: number, previous: number) {
   if (previous === 0) return current === 0 ? 0 : 100;
@@ -92,7 +93,7 @@ export function ComparePanel({ tracker }: { tracker: Tracker }) {
     <section className="space-y-6">
       <h1 className="text-2xl font-semibold">Compare months</h1>
 
-      <div className="panel flex flex-wrap items-center gap-3 p-4">
+      <div className="panel lift flex flex-wrap items-center gap-3 p-4">
         <Select value={left} onValueChange={setLeft}>
           <SelectTrigger className="w-48">
             <SelectValue />
@@ -128,30 +129,30 @@ export function ComparePanel({ tracker }: { tracker: Tracker }) {
         </div>
       ) : (
         <>
-          <div className="grid gap-4 sm:grid-cols-3">
-            <div className="panel p-5">
+          <div key={`${left}-${right}`} className="grid gap-4 sm:grid-cols-3">
+            <div className="panel lift rise-in p-5">
               <p className="text-xs uppercase tracking-wide text-muted-foreground">
                 {monthLabel(left)}
               </p>
               <p className="numeric mt-2 text-3xl">
-                {formatMoney(a.total_spent_minor, tracker.currency)}
+                <AnimatedMoney minor={a.total_spent_minor} currency={tracker.currency} />
               </p>
               <p className="mt-1 text-xs text-muted-foreground">
-                {a.transaction_count} transactions
+                <AnimatedCount value={a.transaction_count} /> transactions
               </p>
             </div>
-            <div className="panel p-5">
+            <div className="panel lift rise-in p-5" style={{ animationDelay: "80ms" }}>
               <p className="text-xs uppercase tracking-wide text-muted-foreground">
                 {monthLabel(right)}
               </p>
               <p className="numeric mt-2 text-3xl">
-                {formatMoney(b.total_spent_minor, tracker.currency)}
+                <AnimatedMoney minor={b.total_spent_minor} currency={tracker.currency} />
               </p>
               <p className="mt-1 text-xs text-muted-foreground">
-                {b.transaction_count} transactions
+                <AnimatedCount value={b.transaction_count} /> transactions
               </p>
             </div>
-            <div className="panel p-5">
+            <div className="panel lift rise-in p-5" style={{ animationDelay: "160ms" }}>
               <p className="text-xs uppercase tracking-wide text-muted-foreground">Difference</p>
               {bothHaveData ? (
                 <>
@@ -165,7 +166,7 @@ export function ComparePanel({ tracker }: { tracker: Tracker }) {
                     ) : (
                       <ArrowDownRight className="size-6" />
                     )}
-                    {Math.abs(totalPercent ?? 0)}%
+                    <AnimatedPercent value={Math.abs(totalPercent ?? 0)} />
                   </p>
                   <p className="mt-1 text-xs text-muted-foreground">
                     {formatMoney(
@@ -183,15 +184,16 @@ export function ComparePanel({ tracker }: { tracker: Tracker }) {
             </div>
           </div>
 
-          <div className="panel p-5">
+          <div className="panel lift rise-in p-5" style={{ animationDelay: "220ms" }}>
             <h2 className="text-lg font-semibold">Category by category</h2>
             <div className="mt-4 h-80">
               <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={chartData}>
+                <BarChart data={chartData} key={`${left}-${right}`}>
                   <CartesianGrid strokeDasharray="3 3" stroke="var(--color-border)" />
                   <XAxis dataKey="category" tick={{ fontSize: 11 }} interval={0} angle={-20} dy={10} height={60} />
                   <YAxis tick={{ fontSize: 11 }} />
                   <Tooltip
+                    cursor={{ fill: "var(--color-secondary)", opacity: 0.6 }}
                     contentStyle={{
                       background: "var(--color-popover)",
                       border: "1px solid var(--color-border)",
@@ -203,8 +205,19 @@ export function ComparePanel({ tracker }: { tracker: Tracker }) {
                     }
                   />
                   <Legend />
-                  <Bar dataKey={monthLabel(left)} fill="var(--color-chart-1)" radius={[4, 4, 0, 0]} />
-                  <Bar dataKey={monthLabel(right)} fill="var(--color-chart-2)" radius={[4, 4, 0, 0]} />
+                  <Bar
+                    dataKey={monthLabel(left)}
+                    fill="var(--color-chart-1)"
+                    radius={[6, 6, 0, 0]}
+                    animationDuration={700}
+                  />
+                  <Bar
+                    dataKey={monthLabel(right)}
+                    fill="var(--color-chart-2)"
+                    radius={[6, 6, 0, 0]}
+                    animationDuration={700}
+                    animationBegin={120}
+                  />
                 </BarChart>
               </ResponsiveContainer>
             </div>
@@ -213,7 +226,7 @@ export function ComparePanel({ tracker }: { tracker: Tracker }) {
               {rows.map((row) => (
                 <li
                   key={row.category}
-                  className="flex flex-wrap items-center justify-between gap-2 border-b border-border/70 pb-2 last:border-0"
+                  className="flex flex-wrap items-center justify-between gap-2 rounded-lg border-b border-border/70 px-2 pb-2 pt-1 transition-colors hover:bg-secondary/60 last:border-0"
                 >
                   <span className="font-medium">{row.category}</span>
                   <span className="numeric text-muted-foreground">
