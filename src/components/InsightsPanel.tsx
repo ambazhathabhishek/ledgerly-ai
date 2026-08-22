@@ -258,7 +258,7 @@ export function InsightsPanel({ tracker }: { tracker: Tracker }) {
                     outerRadius="75%"
                     paddingAngle={2}
                     animationDuration={700}
-                    activeIndex={activeSlice ?? undefined}
+                    activeIndex={activeSlice ?? -1}
                     activeShape={(props: any) => (
                       <Sector {...props} outerRadius={(props.outerRadius as number) + 8} />
                     )}
