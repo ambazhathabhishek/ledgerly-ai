@@ -81,7 +81,7 @@ export function ExpenseLog({ tracker }: { tracker: Tracker }) {
   }
 
   return (
-    <section className="panel mt-6 p-5">
+    <section className="panel lift mt-6 p-5">
       <div className="flex flex-wrap items-center gap-3">
         <h2 className="text-xl font-semibold">Expense log</h2>
         <Button variant="outline" size="sm" className="ml-auto" onClick={exportCsv}>
@@ -120,7 +120,10 @@ export function ExpenseLog({ tracker }: { tracker: Tracker }) {
           </p>
         )}
         {filtered.map((expense) => (
-          <article key={expense.id} className="flex flex-wrap items-start gap-3 py-3">
+          <article
+            key={expense.id}
+            className="flex flex-wrap items-start gap-3 rounded-xl px-2 py-3 transition-colors hover:bg-secondary/50"
+          >
             <div className="min-w-0 flex-1">
               <p className="truncate font-medium">
                 {expense.merchant ?? expense.note ?? expense.raw_text ?? "Expense"}
