@@ -1,3 +1,4 @@
+import { ChartNoAxesColumnIncreasing } from "lucide-react";
 import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -28,10 +29,16 @@ export function CurrencySetup() {
 
   return (
     <main className="flex min-h-screen items-center justify-center px-4 py-12">
-      <div className="panel w-full max-w-lg p-8">
+      <div className="panel rise-in w-full max-w-lg p-6 sm:p-8">
+        <div className="mb-5 flex items-center gap-2.5 font-display text-xl font-bold">
+          <span className="grid size-10 place-items-center rounded-lg bg-primary text-white">
+            <ChartNoAxesColumnIncreasing size={21} />
+          </span>
+          Ledgerly
+        </div>
         <h1 className="text-3xl font-semibold">Pick your currency</h1>
         <p className="mt-2 text-sm text-muted-foreground">
-          Set once for this tracker. Every expense you log uses it — no conversion.
+          Choose the currency for expenses recorded in this tracker.
         </p>
         <div className="mt-6 grid gap-3 sm:grid-cols-3">
           {CURRENCIES.map((option) => (
@@ -39,6 +46,7 @@ export function CurrencySetup() {
               key={option.code}
               type="button"
               onClick={() => setCurrency(option.code)}
+              aria-pressed={currency === option.code}
               className={cn(
                 "rounded-xl border border-border bg-secondary/50 p-4 text-left transition-colors hover:border-primary/60",
                 currency === option.code && "border-primary bg-primary/10",

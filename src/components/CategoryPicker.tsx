@@ -18,11 +18,13 @@ export function CategoryPicker({
   value,
   onChange,
   className,
+  label = "Category",
 }: {
   trackerId: string;
   value: string;
   onChange: (category: string) => void;
   className?: string;
+  label?: string;
 }) {
   const { categories } = useAllCategories(trackerId);
   const { createCategory } = useCategoryMutations(trackerId);
@@ -42,7 +44,7 @@ export function CategoryPicker({
 
   if (adding) {
     return (
-      <div className={`flex gap-2 ${className ?? ""}`}>
+      <div className={`flex flex-wrap gap-2 ${className ?? ""}`}>
         <Input
           autoFocus
           value={name}
@@ -70,7 +72,7 @@ export function CategoryPicker({
       value={value}
       onValueChange={(next) => (next === ADD_NEW ? setAdding(true) : onChange(next))}
     >
-      <SelectTrigger className={className}>
+      <SelectTrigger aria-label={label} className={`w-full min-w-0 ${className ?? ""}`}>
         <SelectValue />
       </SelectTrigger>
       <SelectContent>

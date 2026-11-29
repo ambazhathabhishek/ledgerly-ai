@@ -1,3 +1,5 @@
+import { CategoryMark } from "@/components/CategoryMark";
+import { parseAmountMinor, parseStatementDate } from "@/lib/transaction-input";
 import { useMemo, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -12,7 +14,7 @@ import {
   type Expense,
   type Tracker,
 } from "@/lib/db";
-import { formatMoney, toMinor, type CurrencyCode } from "@/lib/money";
+import { formatMoney, type CurrencyCode } from "@/lib/money";
 import { useExpenses } from "@/hooks/useTracker";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -81,22 +83,23 @@ export function ExpenseLog({ tracker }: { tracker: Tracker }) {
   }
 
   return (
-    <section className="panel lift mt-6 p-5">
+    <section className="panel rise-in p-5 sm:p-7" style={{ animationDelay: "165ms" }}>
       <div className="flex flex-wrap items-center gap-3">
-        <h2 className="text-xl font-semibold">Expense log</h2>
-        <Button variant="outline" size="sm" className="ml-auto" onClick={exportCsv}>
+        <h2 className="text-xl font-semibold">Recent transactions</h2>
+        <Button variant="outline" size="sm" className="ml-auto min-h-10" onClick={exportCsv}>
           <Download className="size-4" /> Export CSV
         </Button>
       </div>
 
       <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <Input
+          aria-label="Search transactions"
           placeholder="Search merchant or note"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
         />
         <Select value={category} onValueChange={setCategory}>
-          <SelectTrigger>
+          <SelectTrigger aria-label="Filter categories">
             <SelectValue placeholder="All categories" />
           </SelectTrigger>
           <SelectContent>
@@ -108,8 +111,18 @@ export function ExpenseLog({ tracker }: { tracker: Tracker }) {
             ))}
           </SelectContent>
         </Select>
-        <Input type="date" value={from} onChange={(e) => setFrom(e.target.value)} aria-label="From date" />
-        <Input type="date" value={to} onChange={(e) => setTo(e.target.value)} aria-label="To date" />
+        <Input
+          type="date"
+          value={from}
+          onChange={(e) => setFrom(e.target.value)}
+          aria-label="From date"
+        />
+        <Input
+          type="date"
+          value={to}
+          onChange={(e) => setTo(e.target.value)}
+          aria-label="To date"
+        />
       </div>
 
       <div className="mt-5 divide-y divide-border">
@@ -122,9 +135,10 @@ export function ExpenseLog({ tracker }: { tracker: Tracker }) {
         {filtered.map((expense) => (
           <article
             key={expense.id}
-            className="flex flex-wrap items-start gap-3 rounded-xl px-2 py-3 transition-colors hover:bg-secondary/50"
+            className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 py-3 sm:grid-cols-[auto_minmax(0,1fr)_auto_auto]"
           >
-            <div className="min-w-0 flex-1">
+            <CategoryMark category={expense.category} />
+            <div className="min-w-0">
               <p className="truncate font-medium">
                 {expense.merchant ?? expense.note ?? expense.raw_text ?? "Expense"}
               </p>
@@ -160,16 +174,23 @@ export function ExpenseLog({ tracker }: { tracker: Tracker }) {
                 </div>
               )}
             </div>
-            <span className="numeric text-lg">
+            <span className="numeric text-right text-base font-semibold sm:text-lg">
               {formatMoney(expense.amount_minor, expense.currency as CurrencyCode)}
             </span>
-            <div className="flex gap-1">
-              <Button variant="ghost" size="icon" aria-label="Edit" onClick={() => setEditing(expense)}>
+            <div className="col-span-2 col-start-2 flex justify-end gap-0.5 sm:col-span-1 sm:col-start-auto">
+              <Button
+                variant="ghost"
+                size="icon"
+                className="size-11"
+                aria-label="Edit"
+                onClick={() => setEditing(expense)}
+              >
                 <Pencil className="size-4" />
               </Button>
               <Button
                 variant="ghost"
                 size="icon"
+                className="size-11 hover:text-destructive"
                 aria-label="Delete"
                 onClick={async () => {
                   await deleteExpense(expense);
@@ -186,6 +207,7 @@ export function ExpenseLog({ tracker }: { tracker: Tracker }) {
 
       <EditDialog
         tracker={tracker}
+        key={editing?.id ?? "closed"}
         expense={editing}
         onClose={() => setEditing(null)}
         onSaved={async () => {
@@ -225,11 +247,14 @@ function EditDialog({
     setSpentOn(expense.spent_on);
   }
 
+  const amountMinor = parseAmountMinor(amount, tracker.currency);
+  const valid = amountMinor !== null && amountMinor > 0 && Boolean(parseStatementDate(spentOn));
+
   async function save() {
-    if (!expense) return;
+    if (!expense || !valid || amountMinor === null) return;
     try {
       await updateExpense(expense, {
-        amount_minor: toMinor(amount),
+        amount_minor: amountMinor,
         category,
         merchant: merchant.trim() || null,
         note: note.trim() || null,
@@ -258,11 +283,21 @@ function EditDialog({
         <div className="grid gap-4">
           <div className="grid gap-2">
             <Label htmlFor="edit-amount">Amount</Label>
-            <Input id="edit-amount" value={amount} onChange={(e) => setAmount(e.target.value)} />
+            <Input
+              id="edit-amount"
+              inputMode="decimal"
+              value={amount}
+              onChange={(e) => setAmount(e.target.value)}
+            />
           </div>
           <div className="grid gap-2">
             <Label htmlFor="edit-date">Date</Label>
-            <Input id="edit-date" type="date" value={spentOn} onChange={(e) => setSpentOn(e.target.value)} />
+            <Input
+              id="edit-date"
+              type="date"
+              value={spentOn}
+              onChange={(e) => setSpentOn(e.target.value)}
+            />
           </div>
           <div className="grid gap-2">
             <Label>Category</Label>
@@ -270,7 +305,11 @@ function EditDialog({
           </div>
           <div className="grid gap-2">
             <Label htmlFor="edit-merchant">Merchant</Label>
-            <Input id="edit-merchant" value={merchant} onChange={(e) => setMerchant(e.target.value)} />
+            <Input
+              id="edit-merchant"
+              value={merchant}
+              onChange={(e) => setMerchant(e.target.value)}
+            />
           </div>
           <div className="grid gap-2">
             <Label htmlFor="edit-note">Note</Label>
@@ -281,7 +320,9 @@ function EditDialog({
           <Button variant="ghost" onClick={onClose}>
             Cancel
           </Button>
-          <Button onClick={save}>Save changes</Button>
+          <Button onClick={save} disabled={!valid}>
+            Save changes
+          </Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

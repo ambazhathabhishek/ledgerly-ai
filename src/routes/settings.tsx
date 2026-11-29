@@ -1,3 +1,4 @@
+import { Tags, Wallet, Landmark } from "lucide-react";
 import { useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
@@ -6,7 +7,10 @@ import { AppShell } from "@/components/AppShell";
 import { useTracker } from "@/hooks/useTracker";
 import { useAuth } from "@/hooks/useAuth";
 import { updateBudget } from "@/lib/db";
-import { formatMoney, toMinor } from "@/lib/money";
+import { CURRENCIES, formatMoney } from "@/lib/money";
+import { parseAmountMinor } from "@/lib/transaction-input";
+import { useCategoryMutations, useCategoryRules, useCustomCategories } from "@/hooks/useCategories";
+import { CategoryPicker } from "@/components/CategoryPicker";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -42,6 +46,11 @@ function SettingsContent() {
   const { data: tracker } = useTracker();
   const { user } = useAuth();
   const queryClient = useQueryClient();
+  const { data: rules = [] } = useCategoryRules(tracker?.id);
+  const { data: categories = [] } = useCustomCategories(tracker?.id);
+  const { createCategory, rememberRule } = useCategoryMutations(tracker?.id);
+  const [newCategory, setNewCategory] = useState("");
+  const [savingCategory, setSavingCategory] = useState(false);
   const [budget, setBudget] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -66,49 +75,166 @@ function SettingsContent() {
     }
   }
 
-  return (
-    <section className="space-y-6">
-      <h1 className="text-2xl font-semibold">Settings</h1>
+  const amount = value.trim() ? parseAmountMinor(value, tracker.currency) : null;
+  const invalid = Boolean(value.trim()) && (amount === null || amount <= 0);
 
-      <div className="panel p-6">
-        <h2 className="text-lg font-semibold">Monthly budget or salary</h2>
-        <p className="mt-2 text-sm text-muted-foreground">
-          Optional. Leave it empty and the savings section stays hidden entirely — it is never shown
-          as zero.
-        </p>
-        <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-end">
-          <div className="grid flex-1 gap-2">
-            <Label htmlFor="budget">Amount ({tracker.currency})</Label>
-            <Input
-              id="budget"
-              inputMode="decimal"
-              value={value}
-              placeholder="e.g. 60000"
-              onChange={(event) => setBudget(event.target.value)}
-            />
+  return (
+    <section className="space-y-5">
+      <div className="page-heading rise-in">
+        <h1>Settings</h1>
+        <p>Manage your tracker, monthly budget and categorization preferences.</p>
+      </div>
+      <div className="grid gap-5 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
+        <div className="panel rise-in min-w-0 p-5 sm:p-7">
+          <div className="flex items-center gap-3">
+            <span className="section-icon">
+              <Wallet size={19} />
+            </span>
+            <div>
+              <h2 className="text-xl font-semibold">Monthly budget</h2>
+              <p className="text-sm text-muted-foreground">
+                Set a monthly limit to track progress in Insights.
+              </p>
+            </div>
           </div>
-          <Button onClick={() => save(value.trim() ? toMinor(value) : null)} disabled={busy}>
-            Save
-          </Button>
-          {tracker.monthly_budget_minor != null && (
-            <Button variant="ghost" onClick={() => save(null)} disabled={busy}>
-              Clear
+          <div className="mt-5 flex flex-wrap items-end gap-2">
+            <div className="grid min-w-[10rem] flex-1 gap-2">
+              <Label htmlFor="budget">Amount ({tracker.currency})</Label>
+              <Input
+                id="budget"
+                inputMode="decimal"
+                value={value}
+                className="h-11"
+                aria-invalid={invalid}
+                onChange={(event) => setBudget(event.target.value)}
+              />
+            </div>
+            <Button onClick={() => save(amount)} disabled={busy || invalid} className="h-11">
+              Save budget
             </Button>
+            {tracker.monthly_budget_minor != null && (
+              <Button variant="ghost" onClick={() => save(null)} disabled={busy} className="h-11">
+                Clear
+              </Button>
+            )}
+          </div>
+          {invalid && (
+            <p className="mt-2 text-sm text-destructive">
+              Enter a positive amount in {tracker.currency}.
+            </p>
+          )}
+          {tracker.monthly_budget_minor != null && (
+            <p className="numeric mt-3 text-sm text-muted-foreground">
+              Current budget {formatMoney(tracker.monthly_budget_minor, tracker.currency)} per month
+            </p>
           )}
         </div>
-        {tracker.monthly_budget_minor != null && (
-          <p className="numeric mt-3 text-sm text-muted-foreground">
-            Current: {formatMoney(tracker.monthly_budget_minor, tracker.currency)} per month
+        <div
+          className="panel midnight-card subtle-lattice rise-in min-w-0 p-5 sm:p-7"
+          style={{ animationDelay: "70ms" }}
+        >
+          <Landmark size={21} className="text-[#b8c5d6]" />
+          <h2 className="mt-3 text-xl font-semibold">{tracker.name}</h2>
+          <p className="mt-1 text-sm text-[#dfe6ef]">Tracker currency</p>
+          <p className="mt-2 font-semibold">
+            {tracker.currency} · {CURRENCIES.find(({ code }) => code === tracker.currency)?.label}
           </p>
-        )}
-      </div>
-
-      <div className="panel p-6">
-        <h2 className="text-lg font-semibold">Tracker</h2>
-        <p className="mt-2 text-sm text-muted-foreground">
-          {tracker.name} · {tracker.currency}. Currency is fixed for this tracker; multi-tracker
-          support is already in the data model for a future release.
-        </p>
+          <p className="mt-2 text-xs text-[#dfe6ef]">
+            Currency is fixed once a tracker is created.
+          </p>
+        </div>
+        <div className="panel rise-in min-w-0 p-5 sm:p-7" style={{ animationDelay: "115ms" }}>
+          <div className="flex items-center gap-3">
+            <span className="section-icon">
+              <Tags size={19} />
+            </span>
+            <div>
+              <h2 className="text-xl font-semibold">Custom categories</h2>
+              <p className="text-sm text-muted-foreground">
+                Add categories alongside the defaults.
+              </p>
+            </div>
+          </div>
+          <form
+            className="mt-5 flex flex-wrap items-end gap-2"
+            onSubmit={async (event) => {
+              event.preventDefault();
+              if (!newCategory.trim() || savingCategory) return;
+              setSavingCategory(true);
+              try {
+                await createCategory(newCategory.trim());
+                setNewCategory("");
+                toast.success("Category saved");
+              } catch {
+                toast.error("Could not save category");
+              } finally {
+                setSavingCategory(false);
+              }
+            }}
+          >
+            <div className="grid min-w-[10rem] flex-1 gap-2">
+              <Label htmlFor="settings-category">Category name</Label>
+              <Input
+                id="settings-category"
+                className="h-11"
+                value={newCategory}
+                onChange={(event) => setNewCategory(event.target.value)}
+              />
+            </div>
+            <Button
+              variant="outline"
+              className="h-11"
+              disabled={!newCategory.trim() || savingCategory}
+            >
+              Add category
+            </Button>
+          </form>
+          {categories.length > 0 && (
+            <ul className="mt-5 flex flex-wrap gap-2">
+              {categories.map((category) => (
+                <li
+                  key={category}
+                  className="max-w-full break-words rounded-lg bg-secondary px-3 py-1.5 text-sm"
+                >
+                  {category}
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+        <div className="panel rise-in min-w-0 p-5 sm:p-7" style={{ animationDelay: "160ms" }}>
+          <h2 className="text-xl font-semibold">Merchant rules</h2>
+          <p className="mt-1 text-sm text-muted-foreground">
+            When you change a suggested category, Ledgerly remembers it for similar expenses.
+          </p>
+          {rules.length === 0 ? (
+            <p className="mt-4 text-sm text-muted-foreground">No merchant rules yet.</p>
+          ) : (
+            <ul className="mt-3 divide-y">
+              {rules.map((rule) => (
+                <li
+                  key={rule.id}
+                  className="grid grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] items-center gap-2 py-2"
+                >
+                  <span className="break-words text-sm font-medium">{rule.keyword}</span>
+                  <CategoryPicker
+                    trackerId={tracker.id}
+                    value={rule.category}
+                    label={`Category for ${rule.keyword}`}
+                    onChange={async (category) => {
+                      try {
+                        await rememberRule(rule.keyword, category);
+                        toast.success("Merchant rule updated");
+                      } catch {
+                        toast.error("Could not update merchant rule");
+                      }
+                    }}
+                  />
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
       </div>
     </section>
   );

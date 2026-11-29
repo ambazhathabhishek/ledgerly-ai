@@ -6,13 +6,13 @@ import { useTracker } from "@/hooks/useTracker";
 export const Route = createFileRoute("/compare")({
   head: () => ({
     meta: [
-      { title: "Compare months — QuickCat" },
+      { title: "Compare months — Ledgerly" },
       {
         name: "description",
         content:
           "Compare two months side by side: totals, category-by-category changes and percentage movements.",
       },
-      { property: "og:title", content: "Compare months — QuickCat" },
+      { property: "og:title", content: "Compare months — Ledgerly" },
       {
         property: "og:description",
         content: "Month-to-month spending comparison with charts and percentage changes.",
