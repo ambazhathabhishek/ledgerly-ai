@@ -1,20 +1,17 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import {
-  CATEGORIES,
-  EXPENSE_CATEGORIZER_PROMPT,
-  MONTHLY_INSIGHTS_PROMPT,
-} from "./ai-prompts";
+import { CATEGORIES, EXPENSE_CATEGORIZER_PROMPT, MONTHLY_INSIGHTS_PROMPT } from "./ai-prompts";
 
 const MODEL = "google/gemini-3.5-flash";
 const GATEWAY = "https://ai.gateway.lovable.dev/v1/chat/completions";
 
-async function callGateway(system: string, user: string): Promise<string> {
+async function callGateway(system: string, user: string, signal?: AbortSignal): Promise<string> {
   const apiKey = process.env["LOVABLE_API_KEY"];
   if (!apiKey) throw new Error("AI is not configured for this project.");
 
   const res = await fetch(GATEWAY, {
     method: "POST",
+    ...(signal ? { signal } : {}),
     headers: {
       "Content-Type": "application/json",
       Authorization: `Bearer ${apiKey}`,
@@ -35,7 +32,10 @@ async function callGateway(system: string, user: string): Promise<string> {
 
   const json = (await res.json()) as { choices?: { message?: { content?: string } }[] };
   const content = json.choices?.[0]?.message?.content ?? "";
-  return content.replace(/^```(?:json)?/i, "").replace(/```$/, "").trim();
+  return content
+    .replace(/^```(?:json)?/i, "")
+    .replace(/```$/, "")
+    .trim();
 }
 
 export type CategorizedExpense = {
@@ -48,7 +48,11 @@ export type CategorizedExpense = {
   suggested_categories: string[];
 };
 
-function normalizeCategorized(raw: unknown, currency: string, fallbackNote: string): CategorizedExpense {
+function normalizeCategorized(
+  raw: unknown,
+  currency: string,
+  fallbackNote: string,
+): CategorizedExpense {
   const obj = (raw ?? {}) as Record<string, unknown>;
   const allowed = CATEGORIES as readonly string[];
   const category = allowed.includes(String(obj["category"])) ? String(obj["category"]) : "Other";
@@ -78,6 +82,7 @@ export const categorizeExpense = createServerFn({ method: "POST" })
     const content = await callGateway(
       EXPENSE_CATEGORIZER_PROMPT,
       JSON.stringify({ currency: data.currency, text: data.text }),
+      AbortSignal.timeout(4500),
     );
     let parsed: unknown;
     try {

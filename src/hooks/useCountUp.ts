@@ -1,40 +1,44 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 
-/** Animates a number from its previous value to `value` (ease-out). Purely visual. */
-export function useCountUp(value: number, duration = 700) {
-  const [display, setDisplay] = useState(value);
-  const fromRef = useRef(value);
-  const frameRef = useRef<number | null>(null);
+const motionQuery = "(prefers-reduced-motion: reduce)";
+
+function subscribeToMotion(callback: () => void) {
+  const preference = window.matchMedia(motionQuery);
+  preference.addEventListener("change", callback);
+  return () => preference.removeEventListener("change", callback);
+}
+
+export function useReducedMotion() {
+  return useSyncExternalStore(
+    subscribeToMotion,
+    () => window.matchMedia(motionQuery).matches,
+    () => true,
+  );
+}
+
+/** Retargets from the value actually on screen during a previous animation. */
+export function useCountUp(value: number, duration = 620) {
+  const [display, setDisplay] = useState(0);
+  const current = useRef(0);
+  const reduced = useReducedMotion();
 
   useEffect(() => {
-    const from = fromRef.current;
-    const to = value;
-    if (from === to) return;
-
-    const reduce =
-      typeof window !== "undefined" &&
-      window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-    if (reduce) {
-      fromRef.current = to;
-      setDisplay(to);
+    if (reduced) {
+      current.current = value;
+      setDisplay(value);
       return;
     }
-
+    const from = current.current;
+    if (from === value) return;
     const start = performance.now();
-    const tick = (now: number) => {
+    let frame = requestAnimationFrame(function tick(now) {
       const t = Math.min(1, (now - start) / duration);
-      const eased = 1 - Math.pow(1 - t, 3);
-      const next = from + (to - from) * eased;
-      setDisplay(t === 1 ? to : next);
-      if (t < 1) frameRef.current = requestAnimationFrame(tick);
-      else fromRef.current = to;
-    };
-    frameRef.current = requestAnimationFrame(tick);
-    return () => {
-      if (frameRef.current) cancelAnimationFrame(frameRef.current);
-      fromRef.current = to;
-    };
-  }, [value, duration]);
+      current.current = t === 1 ? value : from + (value - from) * (1 - (1 - t) ** 3);
+      setDisplay(current.current);
+      if (t < 1) frame = requestAnimationFrame(tick);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [value, duration, reduced]);
 
-  return display;
+  return reduced ? value : display;
 }

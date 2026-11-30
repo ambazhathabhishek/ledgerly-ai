@@ -1,4 +1,6 @@
 import { CATEGORIES } from "./ai-prompts";
+import { CURRENCIES, type CurrencyCode } from "./money";
+import { parseAmountMinor } from "./transaction-input";
 
 export const DEFAULT_CATEGORIES: string[] = [...CATEGORIES];
 
@@ -87,7 +89,10 @@ export function normalizeKeyword(value: string): string {
 }
 
 /** The keyword a correction should be remembered under. */
-export function ruleKeyFor(input: { merchant?: string | null; text?: string | null }): string | null {
+export function ruleKeyFor(input: {
+  merchant?: string | null;
+  text?: string | null;
+}): string | null {
   const merchant = input.merchant?.trim();
   if (merchant) return normalizeKeyword(merchant);
   const text = input.text?.trim();
@@ -143,18 +148,37 @@ export function resolveCategory(params: {
   return { category: "Other", source: "fallback", needsConfirmation: true };
 }
 
-/** Best-effort local parse used when the AI is unavailable — never blocks saving. */
-export function localParse(text: string): { amount: number; merchant: string | null; note: string } {
-  const match = text.match(/(\d+(?:[.,]\d{1,2})?)/);
-  const amount = match?.[1] ? Number(match[1].replace(",", ".")) : 0;
-  const rest = text
-    .replace(/(\d+(?:[.,]\d{1,2})?)/, " ")
-    .replace(/[₹$€]/g, " ")
+/** Deterministic backup for amount and merchant extraction. */
+export function localParse(text: string, currency: CurrencyCode) {
+  const withoutDates = text.replace(/\b\d{4}-\d{2}-\d{2}\b/g, " ");
+  const token =
+    /(?:[+−-]\s*)?(?:\b(?:EUR|USD|INR)\b\s*|[₹$€]\s*)?(?:[+−-]\s*)?(?:\d+(?:[.,]\d+|[ \u00a0\u202f]\d{3}\b)*|[.,]\d+)(?:\s*(?:[₹$€]|\b(?:EUR|USD|INR)\b))?/gi;
+  const candidates = [...withoutDates.matchAll(token)];
+  const marked = candidates.filter(([item]) => /[₹$€]|\b(?:EUR|USD|INR)\b/i.test(item));
+  const amounts = marked.length ? marked : candidates;
+  const match = amounts[0];
+  const amountMinor = match && amounts.length === 1 ? parseAmountMinor(match[0], currency) : null;
+  const rest = (match ? withoutDates.replace(match[0], " ") : withoutDates)
     .replace(/\s+/g, " ")
     .trim();
-  const merchant = rest ? rest.split(" ").slice(0, 2).join(" ") : null;
+  const named = rest.match(
+    /\b(?:at|from)\s+(.+?)(?=\s+(?:yesterday|today|for|on|with)\b|[.!?]?$)/i,
+  )?.[1];
+  const merchant =
+    named ||
+    rest
+      .replace(/^(?:spent|paid|bought)\s+/i, "")
+      .split(" ")
+      .slice(0, 2)
+      .join(" ");
   return {
-    amount,
+    amountMinor,
+    hasAmount: amounts.length > 0,
+    currencyMismatch: CURRENCIES.some(
+      ({ code, symbol }) =>
+        code !== currency &&
+        (withoutDates.includes(symbol) || new RegExp(`\\b${code}\\b`, "i").test(withoutDates)),
+    ),
     merchant: merchant ? merchant.replace(/\b\w/g, (c) => c.toUpperCase()) : null,
     note: rest.slice(0, 60) || text.slice(0, 60),
   };

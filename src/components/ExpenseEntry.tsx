@@ -2,10 +2,11 @@ import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { Check, Sparkles } from "lucide-react";
+import { ArrowRight, CalendarDays, Check, Plus, Sparkles } from "lucide-react";
 import { categorizeExpense } from "@/lib/ai.functions";
 import { insertExpenses, type Tracker } from "@/lib/db";
-import { toMinor, fromMinor } from "@/lib/money";
+import { formatMoney, fromMinor } from "@/lib/money";
+import { localDate, parseAmountMinor, parseStatementDate } from "@/lib/transaction-input";
 import { localParse, resolveCategory, ruleKeyFor } from "@/lib/categories";
 import { useAuth } from "@/hooks/useAuth";
 import { useCategoryMutations, useCategoryRules } from "@/hooks/useCategories";
@@ -14,14 +15,9 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { CategoryPicker } from "./CategoryPicker";
 
-function today() {
-  const now = new Date();
-  const offset = now.getTimezoneOffset();
-  return new Date(now.getTime() - offset * 60000).toISOString().slice(0, 10);
-}
-
 type Draft = {
-  amount_minor: number;
+  amount: string;
+  message: string | null;
   category: string;
   merchant: string | null;
   note: string | null;
@@ -38,7 +34,8 @@ export function ExpenseEntry({ tracker }: { tracker: Tracker }) {
   const { data: rules = [] } = useCategoryRules(tracker.id);
   const { rememberRule } = useCategoryMutations(tracker.id);
   const [text, setText] = useState("");
-  const [date, setDate] = useState(today());
+  const [date, setDate] = useState(localDate);
+  const [dateExplicit, setDateExplicit] = useState(false);
   const [busy, setBusy] = useState(false);
   const [draft, setDraft] = useState<Draft | null>(null);
 
@@ -48,16 +45,26 @@ export function ExpenseEntry({ tracker }: { tracker: Tracker }) {
     if (!trimmed || !user) return;
     setBusy(true);
 
-    const fallback = localParse(trimmed);
-    let amount = fallback.amount;
+    const fallback = localParse(trimmed, tracker.currency);
+    let amountMinor = fallback.amountMinor;
     let merchant = fallback.merchant;
     let note: string | null = fallback.note;
     let aiCategory: string | null = null;
     let aiConfident = true;
 
     try {
-      const parsed = await categorize({ data: { text: trimmed, currency: tracker.currency } });
-      if (parsed.amount > 0) amount = parsed.amount;
+      const signal = AbortSignal.timeout(5500);
+      const parsed = await categorize({
+        data: { text: trimmed, currency: tracker.currency },
+        signal,
+      });
+      if (
+        !fallback.hasAmount &&
+        !fallback.currencyMismatch &&
+        parsed.currency === tracker.currency
+      ) {
+        amountMinor = parseAmountMinor(parsed.amount, tracker.currency);
+      }
       merchant = parsed.merchant ?? merchant;
       note = parsed.note ?? note;
       aiCategory = parsed.category;
@@ -75,21 +82,48 @@ export function ExpenseEntry({ tracker }: { tracker: Tracker }) {
       rules,
     });
 
+    const statedDate = trimmed.match(/\b\d{4}-\d{2}-\d{2}\b/)?.[0];
+    const yesterday = new Date();
+    yesterday.setDate(yesterday.getDate() - 1);
+    const spentOn = dateExplicit
+      ? date
+      : statedDate
+        ? (parseStatementDate(statedDate) ?? "")
+        : /\byesterday\b/i.test(trimmed)
+          ? localDate(yesterday)
+          : date;
+
     setBusy(false);
     setDraft({
-      amount_minor: toMinor(amount),
+      amount:
+        !fallback.currencyMismatch && amountMinor !== null && amountMinor > 0
+          ? fromMinor(amountMinor).toFixed(2)
+          : "",
+      message: fallback.currencyMismatch
+        ? `The description uses a different currency. Enter the actual amount in ${tracker.currency} to continue.`
+        : amountMinor === null || amountMinor <= 0
+          ? "Enter a positive amount to confirm this expense."
+          : null,
       category: resolved.category,
       merchant,
       note,
       raw_text: trimmed,
-      spent_on: date,
+      spent_on: spentOn,
       uncertain: resolved.needsConfirmation,
       originalCategory: resolved.category,
     });
   }
 
   async function save(current: Draft) {
-    if (!user) return;
+    const amountMinor = parseAmountMinor(current.amount, tracker.currency);
+    if (
+      !user ||
+      !amountMinor ||
+      amountMinor < 0 ||
+      !parseStatementDate(current.spent_on) ||
+      current.spent_on > localDate()
+    )
+      return;
     setBusy(true);
     try {
       await insertExpenses([
@@ -97,7 +131,7 @@ export function ExpenseEntry({ tracker }: { tracker: Tracker }) {
           tracker_id: tracker.id,
           user_id: user.id,
           spent_on: current.spent_on,
-          amount_minor: current.amount_minor,
+          amount_minor: amountMinor,
           currency: tracker.currency,
           category: current.category,
           merchant: current.merchant,
@@ -109,13 +143,18 @@ export function ExpenseEntry({ tracker }: { tracker: Tracker }) {
         },
       ]);
 
-      if (current.category !== current.originalCategory) {
-        const keyword = ruleKeyFor({ merchant: current.merchant, text: current.raw_text });
-        if (keyword) await rememberRule(keyword, current.category);
-      }
-
       setDraft(null);
       setText("");
+      if (current.category !== current.originalCategory) {
+        const keyword = ruleKeyFor({ merchant: current.merchant, text: current.raw_text });
+        if (keyword) {
+          try {
+            await rememberRule(keyword, current.category);
+          } catch {
+            toast.error("Expense saved. The merchant rule could not be saved.");
+          }
+        }
+      }
       await queryClient.invalidateQueries({ queryKey: ["expenses", tracker.id] });
       toast.success(`Added to ${current.category}`);
     } catch (error) {
@@ -125,77 +164,149 @@ export function ExpenseEntry({ tracker }: { tracker: Tracker }) {
     }
   }
 
+  const reviewMinor = draft ? parseAmountMinor(draft.amount, tracker.currency) : null;
+  const validDraft =
+    draft &&
+    reviewMinor &&
+    reviewMinor > 0 &&
+    parseStatementDate(draft.spent_on) &&
+    draft.spent_on <= localDate();
+
   return (
-    <section className="panel lift p-5">
+    <section id="log-expense" className="panel rise-in min-w-0 scroll-mt-28 p-5 sm:p-7">
+      <div className="mb-5 flex items-center gap-3">
+        <span className="section-icon">
+          <Plus size={19} />
+        </span>
+        <div>
+          <h2 className="text-xl font-semibold">Log an expense</h2>
+          <p className="text-sm text-muted-foreground">
+            Describe a purchase and review the details.
+          </p>
+        </div>
+      </div>
       <form onSubmit={submit}>
-        <Label htmlFor="expense-input" className="text-sm font-medium text-muted-foreground">
-          Log an expense
-        </Label>
-        <div className="mt-3 flex flex-col gap-3 sm:flex-row">
-          <Input
-            id="expense-input"
-            value={text}
-            onChange={(e) => setText(e.target.value)}
-            placeholder="250 zomato dinner with friends"
-            className="h-12 flex-1 text-base"
-            disabled={busy}
-          />
-          <Input
-            type="date"
-            aria-label="Expense date"
-            value={date}
-            max={today()}
-            onChange={(e) => setDate(e.target.value)}
-            className="h-12 sm:w-44"
-          />
-          <Button type="submit" className="h-12 px-6" disabled={busy || !text.trim()}>
+        <Label htmlFor="expense-input">What did you spend?</Label>
+        <Input
+          id="expense-input"
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          placeholder={
+            tracker.currency === "EUR"
+              ? "Spent €45.50 on groceries at Carrefour yesterday."
+              : tracker.currency === "INR"
+                ? "Spent ₹450 on groceries yesterday."
+                : "Spent $45.50 on groceries yesterday."
+          }
+          className="mt-2 h-13 text-base"
+          disabled={busy}
+        />
+        <div className="mt-4 flex flex-wrap items-end justify-between gap-3">
+          <div className="flex flex-wrap items-end gap-3">
+            <div>
+              <Label htmlFor="expense-date" className="flex items-center gap-1.5">
+                <CalendarDays size={14} /> Date
+              </Label>
+              <Input
+                id="expense-date"
+                type="date"
+                value={date}
+                max={localDate()}
+                onChange={(e) => {
+                  setDate(e.target.value);
+                  setDateExplicit(true);
+                }}
+                className="mt-2 h-11"
+                required
+              />
+            </div>
+            <div>
+              <span className="text-sm font-medium">Currency</span>
+              <span className="mt-1.5 flex h-11 items-center rounded-lg bg-secondary px-3.5 text-sm font-semibold">
+                {tracker.currency}
+              </span>
+            </div>
+          </div>
+          <Button
+            type="submit"
+            className="h-11 w-full px-5 sm:w-auto"
+            disabled={busy || !text.trim()}
+          >
             <Sparkles className="size-4" />
-            {busy ? "Reading…" : "Add"}
+            {busy && !draft ? "Reading…" : "Review expense"}
+            <ArrowRight className="size-4" />
           </Button>
         </div>
-        <p className="mt-3 text-xs text-muted-foreground">
-          Amounts are in {tracker.currency}. Pick any past date to log an older expense.
-        </p>
       </form>
 
       {draft && (
-        <div className="pop-in mt-5 rounded-2xl border border-border bg-secondary/40 p-4 shadow-glow">
-          <p className="text-sm">
-            <span className="font-medium">
-              {draft.merchant ?? draft.note ?? draft.raw_text}
-            </span>{" "}
-            · {fromMinor(draft.amount_minor).toFixed(2)} {tracker.currency} · {draft.spent_on}
-          </p>
-          <p className="mt-2 text-sm">
-            {draft.uncertain ? (
-              <>
-                Not fully sure — suggested category:{" "}
-                <span className="font-semibold">{draft.category}</span>. Is this correct?
-              </>
-            ) : (
-              <>
-                Categorized as: <span className="font-semibold">{draft.category}</span>
-              </>
+        <div className="rise-in mt-6 rounded-xl border border-border bg-background p-4 sm:p-5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h3 className="font-semibold">Confirm transaction</h3>
+            {reviewMinor !== null && reviewMinor > 0 && (
+              <span className="numeric text-xl font-semibold">
+                {formatMoney(reviewMinor, tracker.currency)}
+              </span>
             )}
-          </p>
-
-          <div className="mt-3 flex flex-wrap items-center gap-2">
-            <Button size="sm" disabled={busy} onClick={() => save(draft)}>
-              <Check className="size-4" /> Correct — save
-            </Button>
-            <div className="w-56">
+          </div>
+          {draft.message && (
+            <p className="mt-2 text-sm text-warning" role="status">
+              {draft.message}
+            </p>
+          )}
+          <div className="mt-4 grid gap-3 sm:grid-cols-2">
+            <label className="grid gap-1.5 text-sm font-medium">
+              Amount ({tracker.currency})
+              <Input
+                inputMode="decimal"
+                className="h-11"
+                value={draft.amount}
+                onChange={(e) => setDraft({ ...draft, amount: e.target.value })}
+              />
+            </label>
+            <label className="grid gap-1.5 text-sm font-medium">
+              Transaction date
+              <Input
+                type="date"
+                value={draft.spent_on}
+                className="h-11"
+                max={localDate()}
+                onChange={(e) => setDraft({ ...draft, spent_on: e.target.value })}
+              />
+            </label>
+            <label className="grid gap-1.5 text-sm font-medium">
+              Merchant
+              <Input
+                value={draft.merchant ?? ""}
+                className="h-11"
+                onChange={(e) => setDraft({ ...draft, merchant: e.target.value.trimStart() })}
+              />
+            </label>
+            <div className="grid min-w-0 gap-1.5 text-sm font-medium">
+              <span>{draft.uncertain ? "Review suggested category" : "Suggested category"}</span>
               <CategoryPicker
                 trackerId={tracker.id}
                 value={draft.category}
+                className="min-h-11"
                 onChange={(category) => setDraft({ ...draft, category })}
               />
             </div>
-            <Button size="sm" variant="ghost" disabled={busy} onClick={() => setDraft(null)}>
+          </div>
+          <div className="mt-4 flex flex-wrap items-center gap-2">
+            <Button className="min-h-11" disabled={busy || !validDraft} onClick={() => save(draft)}>
+              <Check className="size-4" /> Save expense
+            </Button>
+            <Button
+              className="min-h-11"
+              variant="ghost"
+              disabled={busy}
+              onClick={() => setDraft(null)}
+            >
               Discard
             </Button>
           </div>
-          <p className="mt-2 text-xs text-muted-foreground">
-            Changing the category saves it as a preference for similar expenses later.
+          <p className="mt-3 text-xs text-muted-foreground">
+            Changing the category remembers it for similar expenses.
           </p>
         </div>
       )}

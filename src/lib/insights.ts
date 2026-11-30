@@ -32,6 +32,7 @@ export type MonthSummary = {
   currency: CurrencyCode;
   total_spent_minor: number;
   transaction_count: number;
+  average_transaction_minor: number;
   category_breakdown: CategoryTotal[];
   savings?: SavingsBlock;
 };
@@ -96,6 +97,7 @@ export function calculateMonthSummary(params: {
     currency: params.currency,
     total_spent_minor: total,
     transaction_count: expenses.length,
+    average_transaction_minor: expenses.length ? Math.round(total / expenses.length) : 0,
     category_breakdown,
   };
 
@@ -120,8 +122,9 @@ export function calculateMonthOverMonth(
   if (previousTotalMinor == null) return { available: false };
   if (previousTotalMinor === 0) {
     return {
-      available: currentTotalMinor > 0,
-      ...(currentTotalMinor > 0 ? { percent_change_total: 100, previous_total_minor: 0 } : {}),
+      available: true,
+      previous_total_minor: 0,
+      ...(currentTotalMinor === 0 ? { percent_change_total: 0 } : {}),
     };
   }
   return {

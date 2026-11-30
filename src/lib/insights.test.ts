@@ -59,7 +59,7 @@ describe("calculateMonthSummary", () => {
   });
 
   it("omits savings without a budget and computes negative savings with one", () => {
-    const noBudget = calculateMonthSummary({ ...base, expenses: [] , budgetMinor: null });
+    const noBudget = calculateMonthSummary({ ...base, expenses: [], budgetMinor: null });
     expect(noBudget.savings).toBeUndefined();
 
     const over = calculateMonthSummary({
@@ -100,8 +100,43 @@ describe("calculateMonthOverMonth", () => {
   });
 
   it("handles a zero previous month", () => {
-    expect(calculateMonthOverMonth(0, 0)).toEqual({ available: false });
-    expect(calculateMonthOverMonth(500, 0).percent_change_total).toBe(100);
+    expect(calculateMonthOverMonth(0, 0)).toEqual({
+      available: true,
+      previous_total_minor: 0,
+      percent_change_total: 0,
+    });
+    expect(calculateMonthOverMonth(50000, 0)).toEqual({
+      available: true,
+      previous_total_minor: 0,
+    });
+  });
+
+  it.each([
+    [75000, 50],
+    [25000, -50],
+    [0, -100],
+  ] as const)("compares %s minor units with 50000", (amount, expected) => {
+    expect(calculateMonthOverMonth(amount, 50000).percent_change_total).toBe(expected);
+  });
+
+  it("reconciles integer category and merchant totals and rounds the display average", () => {
+    const summary = calculateMonthSummary({
+      ...base,
+      expenses: [
+        { amount_minor: 1054, category: "Groceries", merchant: "Example Market" },
+        { amount_minor: 1055, category: "Groceries", merchant: "Example Market" },
+        { amount_minor: 195, category: "Transport", merchant: "Example Rail" },
+      ],
+    });
+    expect(summary.total_spent_minor).toBe(2304);
+    expect(summary.average_transaction_minor).toBe(768);
+    expect(summary.category_breakdown.reduce((n, item) => n + item.total_minor, 0)).toBe(2304);
+    for (const category of summary.category_breakdown) {
+      expect(category.merchants.reduce((n, item) => n + item.total_minor, 0)).toBe(
+        category.total_minor,
+      );
+    }
+    expect(calculateMonthSummary({ ...base, expenses: [] }).average_transaction_minor).toBe(0);
   });
 });
 
