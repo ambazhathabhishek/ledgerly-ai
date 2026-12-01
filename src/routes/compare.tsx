@@ -10,7 +10,7 @@ export const Route = createFileRoute("/compare")({
       {
         name: "description",
         content:
-          "Compare two months side by side: totals, category-by-category changes and percentage movements.",
+          "Compare 2–12 months to see spending trends, category changes and transaction-based observations.",
       },
       { property: "og:title", content: "Compare months — Ledgerly" },
       {
