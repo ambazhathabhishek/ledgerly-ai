@@ -7,7 +7,8 @@ import { categorizeExpenseBatch } from "@/lib/ai.functions";
 import { localParse, resolveCategory } from "@/lib/categories";
 import { insertExpenses, type Tracker } from "@/lib/db";
 import { formatMoney, fromMinor } from "@/lib/money";
-import { calendarDate, parseAmountMinor, parseStatementDate } from "@/lib/transaction-input";
+import { sampleStatementCsv } from "@/lib/sample-data";
+import { calendarDate, localDate, parseAmountMinor, parseStatementDate } from "@/lib/transaction-input";
 import {
   resolveStatementDirection,
   statementAmount,
@@ -267,6 +268,23 @@ export function ImportPanel({ tracker }: { tracker: Tracker }) {
           </span>
           <span className="text-sm text-muted-foreground">CSV, XLSX or XLS · First worksheet</span>
         </button>
+        <div className="mt-3 flex flex-wrap items-center justify-center gap-2 text-sm text-muted-foreground">
+          <span>No statement handy?</span>
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={busy}
+            onClick={() =>
+              void handleFile(
+                new File([sampleStatementCsv(tracker.currency, localDate())], "sample-statement.csv", {
+                  type: "text/csv",
+                }),
+              )
+            }
+          >
+            Try a sample statement
+          </Button>
+        </div>
         <input
           ref={upload}
           type="file"

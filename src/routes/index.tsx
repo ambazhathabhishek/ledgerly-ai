@@ -2,6 +2,7 @@ import { ArrowUpRight, CalendarDays } from "lucide-react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { AppShell } from "@/components/AppShell";
 import { LandingHero } from "@/components/LandingHero";
+import { DemoDataCard } from "@/components/DemoDataCard";
 import { ExpenseEntry } from "@/components/ExpenseEntry";
 import { ExpenseLog } from "@/components/ExpenseLog";
 import { AnimatedMoney } from "@/components/AnimatedNumber";
@@ -44,6 +45,7 @@ function LogContent() {
     <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1.8fr)_minmax(0,1fr)]">
       <div className="space-y-6 py-1 lg:pb-3">
         <LandingHero />
+        <DemoDataCard tracker={tracker} />
       </div>
       <div className="order-3 min-w-0 lg:order-0 lg:col-start-2 lg:row-span-2">
         <MonthCard tracker={tracker} />

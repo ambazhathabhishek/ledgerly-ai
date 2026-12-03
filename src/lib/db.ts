@@ -197,3 +197,12 @@ export async function addCustomCategory(trackerId: string, userId: string, name:
     .upsert({ tracker_id: trackerId, user_id: userId, name }, { onConflict: "tracker_id,name" });
   if (error) throw error;
 }
+
+export async function deleteDemoExpenses(trackerId: string) {
+  const { error } = await supabase
+    .from("expenses")
+    .delete()
+    .eq("tracker_id", trackerId)
+    .eq("source", "demo");
+  if (error) throw error;
+}
